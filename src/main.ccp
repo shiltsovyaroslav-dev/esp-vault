@@ -2,29 +2,23 @@
 #include <WiFi.h>
 #include <WebServer.h>
 #include <DNSServer.h>
-#include <Wire.h>
 #include <SPI.h>
 #include <SD.h>
-#include <Adafruit_PN532.h>
 
 #define SD_CS    10
 #define SD_MOSI  11
 #define SD_SCK   12
 #define SD_MISO  13
 
-#define NFC_SDA  8
-#define NFC_SCL  9
-
+const char* AP_SSID = "Vault_Secure";
+const char* AP_PASS = "Vault2026Pass";
 const char* PHOTOS_DIR = "/photos";
 const unsigned long WIFI_TIMEOUT_MS = 180000;
 
 const byte DNS_PORT = 53;
 DNSServer dnsServer;
 WebServer server(80);
-Adafruit_PN532 nfc(NFC_SDA, NFC_SCL);
 
-String apSSID = "";
-String apPass = "";
 String sessionToken = "";
 unsigned long sessionStartTime = 0;
 bool wifiActive = false;
@@ -36,26 +30,6 @@ String generateRandomString(int len) {
     res += charset[esp_random() % (sizeof(charset) - 1)];
   }
   return res;
-}
-
-void buildNdefWifiRecord(uint8_t* buffer, size_t* length) {
-  String wifiStr = "WIFI:S:" + apSSID + ";T:WPA;P:" + apPass + ";;";
-  uint8_t langLen = 2;
-  uint8_t payloadLen = 1 + langLen + wifiStr.length();
-  uint8_t ndefLen = 4 + payloadLen;
-
-  buffer[0] = 0x00;
-  buffer[1] = ndefLen;
-  buffer[2] = 0xD1;
-  buffer[3] = 0x01;
-  buffer[4] = payloadLen;
-  buffer[5] = 0x54;
-  buffer[6] = 0x02;
-  buffer[7] = 'e';
-  buffer[8] = 'n';
-
-  memcpy(&buffer[9], wifiStr.c_str(), wifiStr.length());
-  *length = 2 + ndefLen;
 }
 
 void handleRoot() {
@@ -143,12 +117,10 @@ void handleView() {
 }
 
 void startSecureWifi() {
-  apSSID = "Vault_" + generateRandomString(4);
-  apPass = generateRandomString(12);
   sessionToken = generateRandomString(16);
 
   WiFi.mode(WIFI_AP);
-  WiFi.softAP(apSSID.c_str(), apPass.c_str(), 1, 0, 1);
+  WiFi.softAP(AP_SSID, AP_PASS, 1, 0, 1);
 
   dnsServer.start(DNS_PORT, "*", WiFi.softAPIP());
 
@@ -159,8 +131,6 @@ void startSecureWifi() {
 
   wifiActive = true;
   sessionStartTime = millis();
-
-  Serial.println("Сеть: " + apSSID + " | Пароль: " + apPass);
 }
 
 void setup() {
@@ -168,20 +138,7 @@ void setup() {
   delay(500);
 
   SPI.begin(SD_SCK, SD_MISO, SD_MOSI, SD_CS);
-  if (!SD.begin(SD_CS, SPI, 20000000)) {
-    Serial.println("Ошибка microSD!");
-  } else {
-    Serial.println("microSD OK.");
-  }
-
-  Wire.begin(NFC_SDA, NFC_SCL);
-  nfc.begin();
-  if (nfc.getFirmwareVersion()) {
-    nfc.SAMConfig();
-    Serial.println("PN532 готов.");
-  } else {
-    Serial.println("Ошибка PN532!");
-  }
+  SD.begin(SD_CS, SPI, 20000000);
 
   startSecureWifi();
 }
@@ -195,19 +152,6 @@ void loop() {
       dnsServer.stop();
       WiFi.softAPdisconnect(true);
       wifiActive = false;
-      Serial.println("Wi-Fi отключён по тайм-ауту.");
-    }
-  }
-
-  uint8_t ndefBuffer[128];
-  size_t ndefLength = 0;
-  buildNdefWifiRecord(ndefBuffer, &ndefLength);
-
-  if (nfc.AsTarget()) {
-    uint8_t cmd[255];
-    uint8_t cmdLen = sizeof(cmd);
-    if (nfc.getDataTarget(cmd, &cmdLen)) {
-      nfc.setDataTarget(ndefBuffer, ndefLength);
     }
   }
 }
