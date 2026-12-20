@@ -8,9 +8,9 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
-      - run: pip install platformio
+      - run: pip install platformio esptool
       - run: pio run
-      - run: esptool.py --chip esp32s3 merge_bin -o merged.bin --flash_mode dio --flash_size 16MB 0x0 .pio/build/esp32-s3/bootloader.bin 0x8000 .pio/build/esp32-s3/partitions.bin 0x10000 .pio/build/esp32-s3/firmware.bin
+      - run: python -m esptool --chip esp32s3 merge_bin -o merged.bin --flash_mode dio --flash_size 16MB 0x0 .pio/build/esp32-s3/bootloader.bin 0x8000 .pio/build/esp32-s3/partitions.bin 0x10000 .pio/build/esp32-s3/firmware.bin
       - uses: actions/upload-artifact@v4
         with:
           name: esp32-firmware
