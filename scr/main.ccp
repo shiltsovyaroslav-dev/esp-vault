@@ -13,15 +13,12 @@
 const char* AP_SSID = "Vault_Secure";
 const char* AP_PASS = "Vault2026Pass";
 const char* PHOTOS_DIR = "/photos";
-const unsigned long WIFI_TIMEOUT_MS = 180000;
 
 const byte DNS_PORT = 53;
 DNSServer dnsServer;
 WebServer server(80);
 
 String sessionToken = "";
-unsigned long sessionStartTime = 0;
-bool wifiActive = false;
 
 String generateRandomString(int len) {
   const char charset[] = "abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -84,7 +81,6 @@ void handleRoot() {
   html += "</script></body></html>";
 
   server.send(200, "text/html", html);
-  sessionStartTime = millis();
 }
 
 void handleView() {
@@ -113,7 +109,6 @@ void handleView() {
   server.sendHeader("Cache-Control", "no-store, no-cache, must-revalidate");
   server.streamFile(file, mime);
   file.close();
-  sessionStartTime = millis();
 }
 
 void startSecureWifi() {
@@ -128,9 +123,6 @@ void startSecureWifi() {
   server.on("/view", handleView);
   server.onNotFound(handleRoot);
   server.begin();
-
-  wifiActive = true;
-  sessionStartTime = millis();
 }
 
 void setup() {
@@ -144,14 +136,6 @@ void setup() {
 }
 
 void loop() {
-  if (wifiActive) {
-    dnsServer.processNextRequest();
-    server.handleClient();
-
-    if (millis() - sessionStartTime > WIFI_TIMEOUT_MS) {
-      dnsServer.stop();
-      WiFi.softAPdisconnect(true);
-      wifiActive = false;
-    }
-  }
+  dnsServer.processNextRequest();
+  server.handleClient();
 }
